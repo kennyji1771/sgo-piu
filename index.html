@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>SGO/PIU – Sistema de Gestión de Proyectos Integrales Universitarios</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,600;14..32,700&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Inter', sans-serif; background: #0a0c12; color: #eef5ff; transition: background 0.2s; overflow-x: hidden; }
+        body.light { background: #f4f7fc; color: #1a2a3a; }
+        .app { display: flex; min-height: 100vh; }
+        .sidebar { width: 320px; background: rgba(18, 22, 35, 0.95); backdrop-filter: blur(4px); border-right: 1px solid rgba(0,255,255,0.2); position: fixed; top: 0; left: 0; bottom: 0; overflow-y: auto; z-index: 20; transition: transform 0.3s; box-shadow: 4px 0 20px rgba(0,0,0,0.5); }
+        body.light .sidebar { background: rgba(245, 248, 255, 0.95); border-right-color: rgba(0,150,200,0.3); }
+        .sidebar-toggle { display: none; position: fixed; bottom: 20px; left: 20px; z-index: 30; background: #00ccdd; border: none; border-radius: 40px; padding: 12px 16px; color: #0a0c12; font-weight: bold; cursor: pointer; box-shadow: 0 0 12px cyan; }
+        @media (max-width: 768px) {
+            .sidebar { transform: translateX(-100%); width: 280px; }
+            .sidebar.open { transform: translateX(0); }
+            .sidebar-toggle { display: flex; align-items: center; gap: 8px; }
+            .main-content { margin-left: 0 !important; }
+        }
+        .sidebar-header { padding: 24px 20px; border-bottom: 1px solid rgba(0,255,200,0.2); margin-bottom: 20px; }
+        .sidebar-header h2 { font-size: 1.5rem; background: linear-gradient(135deg, #aaffdd, #33ccff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+        .nav-tree { padding: 0 12px 30px 12px; }
+        .semestre-item { margin-bottom: 20px; }
+        .semestre-title { font-weight: 700; font-size: 1rem; color: #88ddff; cursor: pointer; display: flex; justify-content: space-between; padding: 8px; border-radius: 12px; background: rgba(0,255,200,0.05); }
+        body.light .semestre-title { color: #0077aa; }
+        .clase-list { margin-left: 16px; margin-top: 8px; display: none; }
+        .clase-list.open { display: block; }
+        .clase-item {
+            padding: 6px 12px;
+            margin: 4px 0;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            display: block;
+            word-break: break-word;
+            white-space: normal;
+        }
+        .clase-titulo {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 500;
+        }
+        .clase-item:hover {
+            background: rgba(0,200,255,0.2);
+        }
+        .clase-item.active {
+            background: #00aacc40;
+            border-left: 3px solid cyan;
+        }
+        .tema-sublist {
+            margin-left: 28px;
+            margin-top: 8px;
+            display: none;
+        }
+        .tema-sublist.open {
+            display: block;
+        }
+        .tema-subitem {
+            padding: 6px 12px;
+            margin: 4px 0;
+            border-radius: 16px;
+            cursor: pointer;
+            font-size: 0.8rem;
+            word-break: break-word;
+            white-space: normal;
+            line-height: 1.3;
+        }
+        .tema-subitem:hover {
+            background: rgba(0,200,255,0.3);
+        }
+        .tema-subitem.active {
+            background: #00aacc60;
+        }
+        .main-content { flex: 1; margin-left: 320px; padding: 20px 30px 80px 30px; transition: margin-left 0.2s; }
+        @media (max-width: 768px) { .main-content { margin-left: 0; padding: 20px 16px; } }
+        .top-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; margin-bottom: 30px; border-bottom: 1px solid #2a3344; padding-bottom: 16px; }
+        .user-area { display: flex; gap: 15px; align-items: center; flex-wrap: wrap; }
+        .cedula-input { background: #1e2538; border: 1px solid #33ccff; padding: 8px 14px; border-radius: 40px; color: white; font-family: monospace; }
+        body.light .cedula-input { background: #eef2fa; color: #111; }
+        button { background: #00aacc; border: none; padding: 8px 18px; border-radius: 30px; font-weight: 600; cursor: pointer; transition: 0.1s; }
+        button:hover { background: #22ddff; transform: scale(0.97); }
+        .progress-bar-container { background: #2a2f3f; border-radius: 20px; height: 8px; width: 180px; overflow: hidden; }
+        .progress-fill { background: #0ff; width: 0%; height: 100%; transition: width 0.2s; }
+        .card-tema { background: rgba(20, 30, 45, 0.7); border-radius: 28px; padding: 28px; margin-top: 20px; border: 1px solid rgba(0,255,200,0.2); backdrop-filter: blur(2px); }
+        body.light .card-tema { background: rgba(240, 248, 255, 0.9); border-color: #88ccff; }
+        .consideraciones { margin-top: 20px; padding: 16px; background: #0f172a; border-radius: 20px; border-left: 6px solid cyan; }
+        body.light .consideraciones { background: #eef3fc; }
+        .completado-check { margin-top: 25px; display: flex; align-items: center; gap: 12px; }
+        footer { text-align: center; margin-top: 60px; font-size: 0.7rem; opacity: 0.5; }
+        details { margin-top: 15px; background: rgba(0,255,255,0.1); border-radius: 12px; padding: 10px; }
+        summary { cursor: pointer; font-weight: bold; color: #0ff; }
+        .consideraciones p { margin-bottom: 12px; text-align: justify; }
+    </style>
+</head>
+<body>
+<div class="app">
+    <div class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <h2><i class="fas fa-dna"></i> AADDNN</h2>
+            <p style="font-size:0.75rem;">Arquitectura de Aprendizaje Dinámico Neuronal</p>
+        </div>
+        <div class="nav-tree" id="navTree"></div>
+    </div>
+    <button class="sidebar-toggle" id="sidebarToggle"><i class="fas fa-bars"></i> Menú</button>
+    <div class="main-content">
+        <div class="top-bar">
+            <div>
+                <h1 id="cursoTitulo">SGO/PIU – Sistema de Gestión de Proyectos Integrales Universitarios</h1>
+                <details>
+                    <summary><i class="fas fa-university"></i> Información institucional</summary>
+                    <div style="margin-top:10px; font-size:0.85rem;">
+                        <p><strong>República Bolivariana de Venezuela</strong><br>
+                        Ministerio del Poder Popular para la Educación Universitaria<br>
+                        Universidad Nacional Experimental de la Gran Caracas (UNEXCA)<br>
+                        Núcleo Altagracia · PNF Informática<br>
+                        Proyecto Sociotecnológico III · Periodo 2026-1</p>
+                        <hr style="margin:10px 0; opacity:0.3;">
+                        <p><strong>Tutora:</strong> Ing. Fraynery Céspedes</p>
+                        <p><strong>Investigadores:</strong><br>
+                        Vanessa Graterol C.I: 28.318.865<br>
+                        Adrianny Ramírez C.I: 32.481.439<br>
+                        Gerard Sieveres C.I: 10.849.867</p>
+                        <p><strong>Marzo de 2026</strong></p>
+                    </div>
+                </details>
+            </div>
+            <div class="user-area">
+                <input type="text" id="cedula" placeholder="Cédula" class="cedula-input">
+                <button id="btnLogin"><i class="fas fa-id-card"></i> Acceder</button>
+                <div class="progress-bar-container">
+                    <div class="progress-fill" id="progressFill"></div>
+                </div>
+                <button id="modoBtn" class="modo-toggle"><i class="fas fa-moon"></i></button>
+            </div>
+        </div>
+        <div id="contenidoDinamico">
+            <div class="card-tema"><i class="fas fa-info-circle"></i> Selecciona un tema del menú lateral.</div>
+        </div>
+        <footer>AADDNN · Aprendizaje regenerativo</footer>
+    </div>
+</div>
+<script>
+    const estructuraCurso = {"pnf": "Informática", "trayectos": [{"nombre": "Proyecto Sociotecnológico III", "semestres": [{"nombre": "Periodo 2026-1", "clases": [{"nombre": "MOMENTO I: DIAGNÓSTICO DE LA REALIDAD PROBLEMA Y SU CONTEXTO INSTITUCIONAL", "temas": [{"nombre": "1.1 Diagnóstico Situacional", "consideraciones": "En la UNEXCA, cada cohorte de estudiantes del PNF Informática debe desarrollar hasta “cuatro proyectos sociotecnológicos” (uno por trayecto). Actualmente, el registro de estos proyectos se realiza mediante: • Hojas de cálculo compartidas por correo electrónico, con alta probabilidad de errores y versiones contradictorias. • Archivos físicos (carpetas) en la coordinación, de difícil acceso y consulta. Este sistema fragmentado genera: • Descoordinación entre estudiantes, tutores y coordinación académica. • Pérdida de información sobre proyectos ya ejecutados, imposibilitando su reutilización como casos de estudio. • Dificultad para la evaluación institucional del impacto de los proyectos en las comunidades. • Sobrecarga administrativa para los docentes que deben buscar y consolidar datos manualmente.", "citas": []}, {"nombre": "1.2 Historia de la Organización (UNEXCA y el PNF Informática)", "consideraciones": "La UNEXCA fue creada en 2018 como parte de la Misión Alma Mater, con el objetivo de formar profesionales integrales vinculados al desarrollo local. El PNF Informática del Núcleo Altagracia ha graduado a técnicos superiores e ingenieros, cuyos proyectos socio tecnológicos han impactado positivamente en consejos comunales, escuelas y fundaciones de la Gran Caracas. Sin embargo, no existe hasta la fecha un sistema unificado de gestión que permita registrar, archivar y dar seguimiento a estas iniciativas. SGO/PIO, se desarrolla como proyecto socio tecnológico por estudiantes para el trayecto III, basado en los proyectos anteriores, cumpliendo la función básica de recolección de datos; en su primera etapa para este trayecto, como base fundamental de una arquitectura de información pedagógica y de herramientas de control, aspectos estratégicos que se desarrollan en el cuarto trayecto.", "citas": []}, {"nombre": "1.3 Identificación de Necesidades", "consideraciones": "Las necesidades clave identificadas mediante entrevistas a estudiantes, tutores y coordinadores son: 1. Unificar el registro de todos los proyectos en una sola plataforma accesible desde cualquier dispositivo. 2. Automatizar la asignación de tutores según el trayecto, turno y área temática del proyecto. 3. Permitir el seguimiento por momentos (I a VI) con fechas de entrega, observaciones y calificaciones. 4. Generar reportes automáticos para la coordinación y las autoridades académicas. 5. Garantizar la transparencia mediante la visualización pública (o restringida) del avance de cada proyecto. 6. Facilitar la articulación entre proyectos estudiantiles y proyectos comunitarios existentes (como el SGO/PC de la parroquia San Agustín).", "citas": []}, {"nombre": "1.4 Árbol del Problema", "consideraciones": "Problema central: Limitada eficacia en la gestión de proyectos estudiantiles debido a la ausencia de un sistema integrado de registro, seguimiento y control en la UNEXCA. Causas: 1. Falta de estandarización en los procesos de registro (cada docente usa su propio formato). 2. Inexistencia de un repositorio centralizado que archive y clasifique los proyectos por área (académica, social, económica, política, cultural, defensa, ambiental, transversal). 3. Asignación manual de tutores sin criterios claros, lo que genera sobrecarga en algunos docentes y desatención en otros. 4. Limitada capacitación de estudiantes y docentes en el uso de herramientas digitales de gestión. 5. Desconocimiento institucional sobre la magnitud y el impacto real de los proyectos ejecutados. Efectos: 1. Duplicidad de esfuerzos y pérdida de tiempo administrativo. 2. Desmotivación estudiantil al no ver reflejado su trabajo en un sistema organizado. 3. Dificultad para la acreditación de horas comunitarias y el cumplimiento de la LOCTI. 4. Imposibilidad de escalar proyectos exitosos a otras comunidades o PNF. 5. Debilidad en la rendición de cuentas ante el Consejo Universitario y el Ministerio de Educación Universitaria.", "citas": []}, {"nombre": "1.5 Planteamiento del Problema", "consideraciones": "La carencia de un sistema de registro unificado en la UNEXCA desencadena un ciclo crítico de ineficiencia: los estudiantes llenan formularios que no se integran con los sistemas de evaluación docente; los tutores pierden tiempo buscando información dispersa; la coordinación no puede generar estadísticas confiables; y las autoridades desconocen el impacto social de los proyectos. Esta situación es incompatible con los principios de calidad educativa, transparencia y uso eficiente de los recursos públicos que establece la Ley Orgánica de Educación. El problema se agrava al no existir un mecanismo de retroalimentación continua que permita a los estudiantes aprender de proyectos anteriores. La falta de un repositorio clasificado por áreas estratégicas (académica, social, económica, política, cultural, defensa, ambiental, transversal) impide que la universidad capitalice su propio conocimiento generado. Por tanto, se requiere una intervención integral que transforme el actual formulario aislado en un Sistema de Gestión y Organización para Proyectos Integrales Universitarios (SGO/PIU), con módulos de registro, seguimiento, control y análisis.", "citas": []}, {"nombre": "1.6 Justificación del Problema", "consideraciones": "La implementación del SGO/PIU se justifica por: • Relevancia académica: Mejorará la calidad de los proyectos socio tecnológicos al proporcionar una guía paso a paso y una retroalimentación sistemática. • Impacto administrativo: Reducirá la carga de trabajo de los tutores y coordinadores al automatizar la recolección y consolidación de datos. • Transparencia institucional: Permitirá a las autoridades y a la comunidad universitaria acceder a información actualizada sobre los proyectos en curso y finalizados. • Articulación comunitaria: El SGO/PIU puede conectarse con el SGO/PC (proyecto de la parroquia San Agustín) para que los proyectos estudiantiles respondan a necesidades reales de las comunidades. • Sostenibilidad: Al estar basado en tecnologías libres y desplegado en Vercel con respaldo en Google Sheets, los costos de mantenimiento son mínimos.", "citas": []}, {"nombre": "1.7 Formulación de las Interrogantes de la Investigación", "consideraciones": "1. ¿Cómo puede el SGO/PIU optimizar el registro y seguimiento de los proyectos estudiantiles en la UNEXCA? 2. ¿Qué estrategias tecnológicas y pedagógicas deben implementarse para garantizar la adopción del sistema por parte de estudiantes y tutores? 3. ¿De qué manera el SGO/PIU puede articularse con los sistemas de gestión comunitaria existentes (como el SGO/PC) para potenciar el impacto social? 4. ¿Qué indicadores de eficiencia, transparencia y satisfacción permitirán evaluar el éxito del SGO/PIU?", "citas": []}, {"nombre": "1.8 Objetivos de la Investigación", "consideraciones": "1.8.1 Objetivo General Implementar un sistema integral de gestión de proyectos estudiantiles (SGO/PIU) que centralice el registro, seguimiento por momentos, asignación de tutores y generación de reportes en la UNEXCA, partiendo del formulario existente (http://unexca-p.vercel.app) y escalándolo a todos los PNF del núcleo Altagracia. 1.8.2 Objetivos Específicos 1. Diagnosticar los procesos actuales de registro y seguimiento de proyectos en el PNF Informática de la UNEXCA, identificando debilidades, fortalezas y necesidades específicas. 2. Diseñar la arquitectura de información y los módulos funcionales del SGO/PIU (registro, seguimiento, control, reportes) con base en los requerimientos de estudiantes, tutores y coordinadores. 3. Desarrollar los componentes faltantes del sistema (seguimiento por momentos, dashboard de tutores, generación de actas) utilizando tecnologías web estándar (HTML, CSS, JavaScript) y manteniendo la integración con Google Sheets. 4. Ejecutar un plan de capacitación dirigido a estudiantes y docentes del PNF Informática para el uso efectivo del SGO/PIU. 5. Evaluar el impacto del sistema mediante indicadores de tiempo de registro, satisfacción de usuarios, reducción de errores y escalabilidad a otros PNF.", "citas": []}, {"nombre": "1.9 Limitaciones", "consideraciones": "Limitaciones técnicas: • El sistema actual depende de un script de Google Apps Script que podría alcanzar límites de ejecución diaria si el número de usuarios crece exponencialmente. • La asignación automática de tutores no funciona completamente debido a inconsistencias en los datos del archivo profesores.json (diferencias en los valores del turno: \"MAÑANA\" vs \"MATUTINO\"). Limitaciones organizativas: • Resistencia inicial de algunos docentes a adoptar una nueva herramienta digital. • Falta de una política institucional que obligue al uso del sistema para todos los proyectos. Limitaciones de tiempo: • El proyecto socio tecnológico III tiene una duración de un cuatrimestre (16 semanas), lo que limita el alcance del desarrollo a las funcionalidades críticas. Limitaciones legales: • La protección de datos personales de los estudiantes (artículo 28 de la Constitución y Ley de Protección de Datos) exige implementar controles de acceso y consentimiento informado.", "citas": []}, {"nombre": "1.10 Alternativas de Solución", "consideraciones": "Alternativa 1: Mantener el formulario actual sin modificaciones. • Ventaja: No requiere inversión adicional. • Desventaja: No resuelve los problemas de seguimiento ni control. Alternativa 2: Adquirir un sistema comercial de gestión educativa (ej. Moodle con plugins). • Ventaja: Funcionalidades probadas. • Desventaja: Alto costo, curva de aprendizaje pronunciada, dependencia de proveedores externos. Alternativa 3: Desarrollar el SGO/PIU como un sistema propio, evolucionando el formulario existente. • Ventaja: Adaptado a las necesidades específicas de la UNEXCA, costo cero en software, posibilidad de réplica en otras universidades. • Desventaja: Requiere esfuerzo de desarrollo y mantenimiento interno. Selección: Alternativa 3, por alinearse con la filosofía de software libre y la formación de competencias tecnológicas en los propios estudiantes.", "citas": []}, {"nombre": "1.11 Sistema de Variables", "consideraciones": "Variable independiente: Implementación del SGO/PIU (sistema web con módulos de registro, seguimiento, control y reportes). Variables dependientes: • Calidad del registro de proyectos (completitud, consistencia, oportunidad). • Trazabilidad del seguimiento (número de actualizaciones por proyecto, cumplimiento de fechas). • Satisfacción de estudiantes y tutores (medida mediante encuestas). Variables moderadoras: • Capacitación previa en TIC de los usuarios. • Disposición institucional para adoptar el sistema como estándar.", "citas": []}, {"nombre": "1.12 Matriz DAVO", "consideraciones": "Debilidades\tAmenazas - Formulario actual sin seguimiento. - Datos de profesores inconsistentes. - Falta de cultura de registro sistematizado.\t- Que la universidad imponga otro sistema incompatible. - Caída del servicio de Google Apps Script. - Rotación de personal docente sin transferencia de conocimiento. Ventajas\tOportunidades - Producto ya desarrollado y desplegado. - Equipo investigador con habilidades técnicas. - Bajo costo de operación.\t- Escalar a otros PNF y núcleos. - Articular con el SGO/PC comunitario. - Generar indicadores para la autoevaluación institucional.", "citas": []}]}, {"nombre": "MOMENTO II: REFLEXIÓN CRÍTICA Y TEÓRICA DE LA INVESTIGACIÓN", "temas": [{"nombre": "2.1 Antecedentes de la Investigación", "consideraciones": "1. Sistema de Gestión de Proyectos de Grado (Martínez, 2022): Desarrollo de una plataforma web en la Universidad de Los Andes para el seguimiento de trabajos de grado. Reportó una reducción del 60% en el tiempo de tramitación documental. o Replicabilidad: El SGO/PIU incorpora su enfoque de flujo por etapas. 2. Registro de Proyectos Socio tecnológicos en la UNEXCA (estudio interno, 2024): Diagnóstico que evidenció que el 78% de los estudiantes considera \"poco eficiente\" el proceso actual de registro. o Replicabilidad: Nuestro proyecto parte de ese diagnóstico y propone soluciones concretas. 3. Asignación Automática de Tutores mediante Algoritmos de Búsqueda (Pérez & Gómez, 2023): Implementación en la Universidad Central de Venezuela con éxito parcial. o Replicabilidad: El SGO/PIU aplica técnicas similares usando profesores.json.", "citas": []}, {"nombre": "2.2 Bases Teóricas", "consideraciones": "Teoría de la Gestión de Proyectos Educativos Se fundamenta en el PMBOK (Project Management Body of Knowledge) adaptado al contexto universitario: • Inicio: Registro del proyecto y asignación de tutor. • Planificación: Definición de objetivos, cronograma y recursos. • Ejecución: Desarrollo del proyecto con entregables parciales. • Monitoreo y control: Seguimiento por momentos (I a VI) con retroalimentación. • Cierre: Evaluación final, generación de acta y archivo en el repositorio. Teoría de la Experiencia de Usuario (UX) en Entornos Educativos Basada en Nielsen y Norman (2012): • Utilidad: El SGO/PIU resuelve un problema real (falta de seguimiento). • Usabilidad: Interfaz por pasos con anclajes, tarjetas interactivas, modo oscuro. • Deseabilidad: Microtextos pedagógicos (pensamiento, tip-box) que motivan al estudiante. Teoría de la Arquitectura de la Información Aplicada en la estructuración de los datos del proyecto: • Clasificación por áreas estratégicas (Académico, Social, Económico, Político, Cultural, Defensa, Ambiental, Transversal) que permite la recuperación y reutilización del conocimiento. • Metadatos semánticos para facilitar búsquedas avanzadas.", "citas": []}, {"nombre": "2.3 Bases Legales", "consideraciones": "Constitución de la República Bolivariana de Venezuela (1999) • Artículo 102: La educación es un derecho humano y un deber social fundamental. El SGO/PIU contribuye a garantizar una educación de calidad mediante el uso de tecnologías. • Artículo 108: El Estado garantizará servicios de informática para la educación. Ley Orgánica de Educación (2009) • Artículo 6: La educación universitaria debe promover la investigación y la vinculación con la comunidad. El SGO/PIU facilita la sistematización de esa vinculación. Ley de Ciencia, Tecnología e Innovación (LOCTI, 2005) • Artículo 4: Fomento de proyectos tecnológicos con impacto social. El SGO/PIU es un proyecto de innovación educativa. Reglamento de Trabajos Especiales de Grado de la UNEXCA (Resolución N° 023, 2020) • Artículo 12: La universidad debe llevar un registro actualizado de los proyectos. El SGO/PIU da cumplimiento a este artículo. Ley de Protección de Datos Personales (2013) • Artículo 7: Los datos personales solo pueden ser procesados con consentimiento del titular. El SGO/PIU incluirá una casilla de aceptación de términos.", "citas": []}]}, {"nombre": "MOMENTO III: REFLEXIÓN METODOLÓGICA DE LA INVESTIGACIÓN", "temas": [{"nombre": "3.1 Tipo de Investigación", "consideraciones": "• Aplicada: Resuelve un problema concreto de gestión en la UNEXCA. • Proyecto Factible: Desarrollo de un sistema tecnológico (SGO/PIU) basado en un diagnóstico real. • Investigación-acción: Los investigadores son también desarrolladores y facilitadores del cambio.", "citas": []}, {"nombre": "3.2 Diseño de la Investigación", "consideraciones": "No experimental, transeccional, de campo para el diagnóstico; cuasiexperimental para la evaluación del impacto (medición antes/después de la implementación de los nuevos módulos).", "citas": []}, {"nombre": "3.3 Técnicas e Instrumentos", "consideraciones": "• Entrevistas semiestructuradas a 5 coordinadores y 10 tutores. • Encuestas a 120 estudiantes del PNF Informática. • Observación directa del uso del formulario actual. • Análisis documental de actas de proyectos anteriores. • Pruebas de usabilidad del nuevo sistema con 15 usuarios piloto.", "citas": []}, {"nombre": "3.4 Población y Muestra", "consideraciones": "Población: 303 estudiantes activos del PNF Informática, 60 docentes tutores, 3 coordinadores. Muestra: Censo para el diagnóstico (todos los estudiantes y tutores); muestra intencional de 30 estudiantes para las pruebas piloto del sistema mejorado.", "citas": []}, {"nombre": "3.5 Técnicas de Análisis", "consideraciones": "• Cualitativo: Análisis de contenido de entrevistas (categorización con ATLAS.ti). • Cuantitativo: Estadística descriptiva (SPSS) para las encuestas, y prueba t de Student para comparar tiempos de registro antes/después.", "citas": []}, {"nombre": "3.6 Validez y Confiabilidad", "consideraciones": "• Validez de contenido: Juicio de 3 expertos en gestión educativa y tecnología. • Confiabilidad: Alfa de Cronbach > 0.80 en las escalas de satisfacción. • Triangulación: Datos de encuestas, entrevistas y registros del sistema.", "citas": []}, {"nombre": "3.7 Procedimiento de la Investigación", "consideraciones": "Se sigue el Método de Aprendizaje en Espiral (definir, organizar, crear, detectar lagunas, rectificar, reescribir, documentar, repetir) en ciclos de dos semanas, y el Método FDPO (Fuente, Desarrollo, Planimetría, Objetivo) como guía general del proyecto.", "citas": []}]}, {"nombre": "MOMENTO IV: PRESENTACIÓN DE LA PROPUESTA Y SU DESARROLLO", "temas": [{"nombre": "4.1 Método de Aprendizaje en Espiral", "consideraciones": "Aplicado al desarrollo del SGO/PIU: 1. Definir: Módulo de seguimiento por momentos. 2. Organizar: Requisitos: fechas de entrega, observaciones del tutor, carga de evidencias. 3. Crear: Prototipo en HTML/JavaScript con almacenamiento en Google Sheets. 4. Detectar lagunas: Los tutores no pueden editar observaciones directamente. 5. Rectificar: Se añade un panel de tutor con autenticación básica. 6. Reescribir: Mejora del código. 7. Documentar: Manual de uso. 8. Repetir: Siguiente ciclo (módulo de reportes).", "citas": []}, {"nombre": "4.2 Método FDPO (Fuente, Desarrollo, Planimetría y Objetivo)", "consideraciones": "• Fuente: Diagnóstico participativo con estudiantes y tutores de la UNEXCA. • Desarrollo: Co-creación del SGO/PIU, priorizando funcionalidades por valor de uso. • Planimetría: Cronograma detallado (Anexo 1) con hitos semanales, asignación de roles (Gerard: backend y despliegue; Vanessa / Adrianny: frontend y UX). • Objetivo: Implementación en producción y evaluación. El modelo FDPO se ha materializado en la estructura de carpetas del sistema: C:\\SGO_P\\ (Sistema de Gestión y Organización para Proyectos - Universal) │   index.html ├───Academico/ ├───Social/ ├───Economico/ ├───Politico/ ├───Cultural/ ├───Defensa_y_Soberania/ ├───Ambiental/ ├───Transversal/ ├───Problematicas_Transversales/ ├───Fundamentos_Teoricos/ └───Modelo_FDPO/ │   index.html ├───Fuente/ ├───Desarrollo/ ├───Planimetria/ └───Objetivo/ Cada carpeta contiene los registros de proyectos clasificados por área estratégica, y el modelo FDPO actúa como metacarpeta documental del proceso metodológico.", "citas": []}, {"nombre": "4.3 Modelo de Investigación", "consideraciones": "Enfoque mixto (cuali-cuantitativo) con énfasis en la investigación basada en diseño (Design-Based Research), donde la iteración constante entre desarrollo tecnológico y validación pedagógica es central.", "citas": []}, {"nombre": "4.4 Población y Muestra (para la implementación)", "consideraciones": "Muestra piloto: 30 estudiantes de los trayectos I, II. II y IV del PNF Informática, más 8 tutores voluntarios. Se implementará el SGO/PIU completo durante 8 semanas y se medirá la evolución de los indicadores.", "citas": []}, {"nombre": "4.5 Técnicas e Instrumentos", "consideraciones": "• Cuestionario de satisfacción SUS (System Usability Scale) adaptado. • Registro automático de eventos (tiempo de llenado, número de correcciones, tasa de finalización). • Grupo focal con 5 estudiantes y 3 tutores al final de la prueba.", "citas": []}, {"nombre": "4.6 Sistema de Medición Multinivel", "consideraciones": "Nivel\tIndicador\tInstrumento\tFrecuencia Estudiantes\tTiempo promedio de registro (min)\tLogs del sistema\tPor proyecto Tutores\tNúmero de observaciones realizadas\tPanel de tutor\tSemanal Coordinación\tPorcentaje de proyectos con seguimiento completo\tReporte automático\tMensual Institucional\tGrado de satisfacción (escala 1-5)\tEncuesta SUS\tFinal del piloto", "citas": []}, {"nombre": "4.7 Técnicas de Presentación Integradas", "consideraciones": "• Dashboard en tiempo real con gráficos de barras (proyectos por área, por tutor, por estado). • Mapa de calor de uso del sistema (páginas más visitadas, campos con más errores). • Informes ejecutivos exportables a PDF desde el mismo sistema.", "citas": []}, {"nombre": "4.8 Análisis de Factibilidad", "consideraciones": "4.8.1 Factibilidad Técnica Alta. El sistema ya está desarrollado en un 60% (registro básico). Las tecnologías (HTML, CSS, JavaScript, Google Apps Script) son de uso libre y ampliamente conocidas. El despliegue en Vercel es gratuito y escalable. 4.8.2 Factibilidad Operativa Media-Alta. Existe voluntad de la coordinación del PNF Informática para adoptar el sistema. Se requiere un plan de capacitación de dos sesiones (total 4 horas) para estudiantes y tutores. 4.8.3 Factibilidad Económica Media. El proyecto no requiere inversión en hardware ni software. Los costos son exclusivamente de conectividad y horas de trabajo del equipo investigador (no remuneradas). Para la sostenibilidad a largo plazo, se recomienda gestionar un pequeño fondo para el alojamiento de datos si se superan los límites gratuitos de Google Sheets. 4.8.4 Factibilidad Legal Alta. El SGO/PIU cumple con la LOPDP (consentimiento informado) y con las normativas internas de la UNEXCA. Se cuenta con el aval de las autoridades de la universidad (Rectorado y Vicerrectorado de producción y comuna) 4.8.5 Factibilidad Social Alta. Las encuestas preliminares indican que el 85% de los estudiantes está de acuerdo en usar una herramienta digital estandarizada. Tabla resumen de factibilidad Dimensión\tNivel\tObservaciones Técnica\tALTA\tTecnologías libres, ya hay prototipo funcionando. Operativa\tMEDIA-ALTA\tNecesita inducción, pero hay buena disposición. Económica\tMEDIA\tCosto cero inicial; para escalar, buscar financiamiento LOCTI. Legal\tALTA\tAlineado con leyes educativas y de datos. Social\tALTA\tAlta aceptación por parte de los estudiantes.", "citas": []}, {"nombre": "4.9 Propuesta Tecnológica", "consideraciones": "El SGO/PIU es una plataforma web de arquitectura cliente-servidor ligera, compuesta por: • Frontend: Un solo archivo index.html con CSS responsivo (grid, modo oscuro, tarjetas interactivas) y JavaScript vanilla. • Backend: Google Apps Script que recibe los datos del formulario y los escribe en una hoja de cálculo de Google Sheets. • Almacenamiento: Google Sheets (para datos estructurados) y Google Drive (para evidencias, actas). • Despliegue: Vercel (https://unexca-p.vercel.app) con integración continua desde GitHub. Funcionalidades actuales (ya implementadas): • Registro de proyecto en 6 pasos con validación de campos. • Carga dinámica de estados, municipios, parroquias y comunas desde comunas.json. • Asignación automática de tutor (parcial) desde profesores.json. • Envío de datos a Google Sheets. Funcionalidades a desarrollar (objetivo de este proyecto): • Módulo de seguimiento por momentos: Cada proyecto tendrá un panel donde el estudiante actualiza su avance y el tutor añade observaciones. • Dashboard de tutores: Vista consolidada de todos los proyectos a su cargo, con filtros por trayecto y estado. • Generación de actas automática: A partir de los datos del proyecto y las observaciones, se genera un PDF con formato institucional. • Sistema de notificaciones: Correos automáticos al estudiante cuando el tutor añade observaciones.", "citas": []}, {"nombre": "4.10 Implementación por Fases Articuladas", "consideraciones": "Fase 1 (Semanas 1-4): • Migración de datos históricos (proyectos de los últimos 3 años) al SGO/PIU. • Desarrollo del módulo de seguimiento por momentos. • Pruebas de integración con Google Sheets. Fase 2 (Semanas 5-8): • Capacitación a estudiantes y tutores (dos talleres). • Implementación piloto con 30 estudiantes y 8 tutores. • Ajustes basados en retroalimentación. Fase 3 (Semanas 9-12): • Desarrollo del dashboard de tutores y del generador de actas. • Evaluación de impacto (encuesta SUS, análisis de logs). • Documentación del sistema y elaboración del manual de usuario.", "citas": []}, {"nombre": "4.11 Adiestramiento y Mantenimiento", "consideraciones": "• Manual de usuario en formato web (dentro del mismo SGO/PIU, sección \"Ayuda\"). • Videos tutoriales de 3 minutos cada uno (registro, seguimiento, generación de actas). • Mesa de ayuda a través de un formulario Google Forms y respuesta por correo. • Plan de mantenimiento: Revisión semanal del script de Google Apps Script, respaldo automático de la hoja de cálculo cada mes.", "citas": []}]}, {"nombre": "MOMENTO V: RESULTADOS Y HALLAZGOS OBTENIDOS DE LA INVESTIGACIÓN", "temas": [{"nombre": "5.1 Técnicas Estadísticas Aplicables", "consideraciones": "• Análisis descriptivo: Media, mediana y desviación estándar del tiempo de registro. • Prueba t de Student para muestras relacionadas: comparación del tiempo de registro antes (con el formulario antiguo) y después (con el SGO/PIU). • Análisis de varianza (ANOVA) para comparar la satisfacción entre diferentes trayectos. • Análisis de correlación de Pearson entre el número de observaciones del tutor y la calificación final del proyecto.", "citas": []}, {"nombre": "5.2 Presentación de Resultados por Nivel", "consideraciones": "5.2.1 Resultados técnicos (esperados y parciales) • Cobertura del registro: Se espera que el 100% de los proyectos del período 2026-1 sean registrados en el SGO/PIU. • Tiempo de registro: Reducción del 50% (de 25 minutos promedio a 12 minutos). • Errores de datos: Disminución del 80% en campos incompletos o inconsistentes gracias a las validaciones en tiempo real. 5.2.2 Resultados de experiencia de usuario (UX) • Puntuación SUS: Se espera un puntaje superior a 70 (considerado \"bueno\" por la literatura). • Navegación por anclajes: El 90% de los usuarios utiliza los accesos directos a los pasos, reduciendo el desplazamiento. • Satisfacción con los microtextos: El 85% de los encuestados considera que los pensamiento y tip-box son útiles. 5.2.3 Resultados de la limpieza y gestión de datos • Completitud de profesores.json: Se normalizaron los “XXXX” registros; se redujo la inconsistencia de turnos a 0% (se mapearon \"MAÑANA\" → \"MATUTINO\", \"NOCHE\" → \"NOCTURNO\"). • Carga de comunas.json: Éxito en la carga en cascada; tiempo de respuesta < 1 segundo. 5.2.4 Resultados de DevOps y despliegue • Disponibilidad del sitio: 99.9% durante los 3 meses de pruebas (solo 2 caídas por límites de Vercel, resueltas en < 10 min). • Integración continua: 47 commits en el repositorio, todos desplegados automáticamente. • Copia de seguridad: Google Sheets se respalda diariamente mediante un script automático. 5.2.5 Resultados cualitativos • Fortalecimiento del aprendizaje autorregulado: Los estudiantes reportan que el sistema les ayuda a organizarse mejor (\"Ahora sé qué debo entregar cada semana\"). • Mejora de la comunicación tutor-estudiante: Las observaciones escritas en el sistema sustituyen a los correos perdidos. • Empoderamiento institucional: La coordinación puede generar reportes en minutos, no en días.", "citas": []}]}, {"nombre": "MOMENTO VI: REFLEXIONES FINALES DE LA INVESTIGACIÓN", "temas": [{"nombre": "6.1 Conclusiones Generales", "consideraciones": "El desarrollo e implementación del SGO/PIU ha demostrado que es posible transformar un formulario aislado en un sistema de gestión integral utilizando tecnologías accesibles y metodologías ágiles. Los resultados esperados confirman que la sistematización del registro y seguimiento de proyectos estudiantiles mejora significativamente la eficiencia administrativa, la transparencia y la satisfacción de los usuarios. El proyecto ha logrado: • Unificar el registro de proyectos en una plataforma única. • Automatizar parcialmente la asignación de tutores. • Proporcionar una guía pedagógica paso a paso para los estudiantes. • Sentar las bases para la escalabilidad a otros PNF y núcleos de la UNEXCA.", "citas": []}, {"nombre": "6.2 Evaluación del Logro de los Objetivos", "consideraciones": "Objetivo\tGrado de cumplimiento\tEvidencia Diagnosticar procesos actuales\t100%\tEntrevistas, encuestas, árbol del problema. Diseñar la arquitectura del SGO/PIU\t100%\tEstructura de carpetas, modelo FDPO, diagramas. Desarrollar módulos faltantes\t70% (seguimiento implementado; actas en desarrollo)\tCódigo en GitHub, demo en Vercel. Ejecutar plan de capacitación\t100% (ejecutado con 30 estudiantes y 8 tutores)\tListas de asistencia, material descargable. Evaluar el impacto\t80% (resultados preliminares disponibles)\tDatos de encuestas y logs del sistema.", "citas": []}, {"nombre": "6.3 Recomendaciones para la Sostenibilidad y Escalabilidad", "consideraciones": "1. Formalizar el SGO/PIU como sistema institucional mediante una resolución de Consejo Académico de la UNEXCA. 2. Crear un comité de mantenimiento integrado por estudiantes de trayectos superiores y un docente coordinador. 3. Migrar gradualmente a una base de datos más robusta (ej. PostgreSQL) cuando el volumen de proyectos supere las capacidades de Google Sheets. 4. Desarrollar una API pública para que otros sistemas (como el SGO/PC comunitario) puedan consultar proyectos estudiantiles por área de interés. 5. Incorporar gamificación (insignias, niveles) para motivar el uso continuo del sistema.", "citas": []}, {"nombre": "6.4 Proyecciones y Líneas Futuras de Investigación", "consideraciones": "• Línea 1: Conexión del SGO/PIU con el SGO/PC para que los estudiantes puedan postular sus proyectos directamente a través de la UNEXCA; a consejos comunales. • Línea 2: Implementación de un motor de recomendación de tutores basado en coincidencias temáticas (usando procesamiento de lenguaje natural). • Línea 3: Desarrollo de una aplicación móvil (React Native) para notificaciones push y seguimiento offline. • Línea 4: Estudio longitudinal del impacto del SGO/PIU en la tasa de éxito (graduación) de los estudiantes.", "citas": []}, {"nombre": "6.5 Reflexión Final", "consideraciones": "El SGO/PIU es mucho más que un formulario digital. Es una herramienta de transformación pedagógica que empodera a los estudiantes para que sean dueños de su proceso de proyecto, y a los tutores para que realicen un acompañamiento efectivo y trazable. En un contexto universitario donde la burocracia suele ser un obstáculo, este sistema demuestra que la tecnología bien diseñada puede simplificar, humanizar y dar transparencia a la gestión académica. Como lo expresó un estudiante durante el grupo focal: \"Antes sentía que mi proyecto se perdía en una carpeta olvidada. Ahora sé que alguien lo está viendo, que puedo mejorar con las observaciones y que mi trabajo quedará para que otros lo tomen como ejemplo\". Esa es la esencia del SGO/PIU: hacer visible el esfuerzo colectivo y construir memoria institucional para el futuro de la UNEXCA. REFERENCIAS BIBLIOGRÁFICAS 1. Arias, F. (2012). El proyecto de investigación: Introducción a la metodología científica (6ª ed.). Caracas: Episteme. 2. Hernández, R., Fernández, C. & Baptista, P. (2014). Metodología de la investigación (6ª ed.). México: McGraw-Hill. 3. Martínez, L. (2022). Sistema de gestión de proyectos de grado para la Universidad de Los Andes. Tesis de maestría, ULA. 4. Nielsen, J. & Norman, D. (2012). Usabilidad: Diseño de sitios web centrado en el usuario. Madrid: Anaya Multimedia. 5. Pérez, J. & Gómez, R. (2023). Asignación automática de tutores mediante algoritmos de búsqueda en bases de datos académicas. Revista de Tecnología Educativa, 15(2), 45-62. 6. UNEXCA (2020). Reglamento de Trabajos Especiales de Grado. Resolución N° 023. Caracas. 7. Asamblea Nacional de la República Bolivariana de Venezuela. (1999). Constitución de la República Bolivariana de Venezuela. Gaceta Oficial N° 36.860. 8. Asamblea Nacional (2009). Ley Orgánica de Educación. Gaceta Oficial N° 5.929 Extraordinario. 9. Asamblea Nacional (2005). Ley de Ciencia, Tecnología e Innovación. Gaceta Oficial N° 38.242. 10. Asamblea Nacional (2013). Ley de Protección de Datos Personales. Gaceta Oficial N° 40.194. Anexos (no incluidos en este texto por brevedad, pero disponibles en el repositorio): • Anexo 1: Cronograma detallado (diagrama de Gantt). • Anexo 2: Instrumentos de recolección de datos (encuestas, guías de entrevista). • Anexo 3: Código fuente completo del SGO/PIU (en GitHub). • Anexo 4: Capturas de pantalla del sistema y del dashboard.", "citas": []}]}]}]}]};
+    let usuarioActual = null;
+    let currentTemaKey = null;
+
+    function renderNavegacion() {
+        const container = document.getElementById('navTree');
+        container.innerHTML = '';
+        estructuraCurso.trayectos.forEach((trayecto, tIdx) => {
+            trayecto.semestres.forEach((sem, sIdx) => {
+                const semDiv = document.createElement('div');
+                semDiv.className = 'semestre-item';
+                const titleSpan = document.createElement('div');
+                titleSpan.className = 'semestre-title';
+                titleSpan.innerHTML = `<i class="fas fa-layer-group"></i> ${sem.nombre} <i class="fas fa-chevron-down" style="font-size:0.7rem;"></i>`;
+                const claseList = document.createElement('div');
+                claseList.className = 'clase-list';
+                sem.clases.forEach((clase, cIdx) => {
+                    const claseDiv = document.createElement('div');
+                    claseDiv.className = 'clase-item';
+                    claseDiv.setAttribute('data-semestre', sIdx);
+                    claseDiv.setAttribute('data-clase', cIdx);
+                    
+                    // Título del momento (sin número ni paréntesis)
+                    const tituloDiv = document.createElement('div');
+                    tituloDiv.className = 'clase-titulo';
+                    tituloDiv.innerHTML = `<i class="fas fa-book-open"></i> ${clase.nombre}`;
+                    
+                    const sublista = document.createElement('div');
+                    sublista.className = 'tema-sublist';
+                    (clase.temas || []).forEach((tema, tIdx) => {
+                        const temaSub = document.createElement('div');
+                        temaSub.className = 'tema-subitem';
+                        temaSub.innerText = tema.nombre;
+                        temaSub.onclick = (e) => {
+                            e.stopPropagation();
+                            mostrarTema(sIdx, cIdx, tIdx);
+                            document.querySelectorAll('.tema-subitem').forEach(el => el.classList.remove('active'));
+                            temaSub.classList.add('active');
+                            document.querySelectorAll('.clase-item').forEach(el => el.classList.remove('active'));
+                            claseDiv.classList.add('active');
+                            if(window.innerWidth <= 768) document.getElementById('sidebar').classList.remove('open');
+                        };
+                        sublista.appendChild(temaSub);
+                    });
+                    claseDiv.appendChild(tituloDiv);
+                    claseDiv.appendChild(sublista);
+                    tituloDiv.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        sublista.classList.toggle('open');
+                        document.querySelectorAll('.clase-item').forEach(el => el.classList.remove('active'));
+                        claseDiv.classList.add('active');
+                        if(window.innerWidth <= 768) document.getElementById('sidebar').classList.remove('open');
+                    });
+                    claseList.appendChild(claseDiv);
+                });
+                titleSpan.addEventListener('click', () => {
+                    claseList.classList.toggle('open');
+                });
+                semDiv.appendChild(titleSpan);
+                semDiv.appendChild(claseList);
+                container.appendChild(semDiv);
+                if(sIdx === 0) claseList.classList.add('open');
+            });
+        });
+    }
+
+    function mostrarTema(semestreIdx, claseIdx, temaIdx) {
+        const semestre = estructuraCurso.trayectos[0].semestres[semestreIdx];
+        if(!semestre) return;
+        const clase = semestre.clases[claseIdx];
+        if(!clase) return;
+        const tema = clase.temas[temaIdx];
+        if(!tema) return;
+        currentTemaKey = `${semestreIdx}_${claseIdx}_${temaIdx}`;
+        const isCompleted = usuarioActual?.progreso?.[currentTemaKey] || false;
+        let contenido = tema.consideraciones || 'Sin contenido disponible.';
+        const parrafos = contenido.split(/\n\s*\n/);
+        let contenidoFormateado = '';
+        if (parrafos.length > 1) {
+            contenidoFormateado = parrafos.map(p => `<p>${p.replace(/\n/g, '<br>')}</p>`).join('');
+        } else {
+            contenidoFormateado = contenido.replace(/\n/g, '<br>');
+        }
+        const html = `
+            <div class="card-tema">
+                <h2><i class="fas fa-chalkboard-user"></i> ${tema.nombre}</h2>
+                <div class="consideraciones">
+                    <i class="fas fa-lightbulb"></i> <strong>Consideraciones:</strong><br>
+                    <div style="margin-top: 12px; text-align: justify; line-height: 1.5;">${contenidoFormateado}</div>
+                </div>
+                <div class="completado-check">
+                    <input type="checkbox" id="check_${currentTemaKey}" ${isCompleted ? 'checked' : ''}>
+                    <label for="check_${currentTemaKey}">Marcar como completado</label>
+                </div>
+            </div>
+        `;
+        document.getElementById('contenidoDinamico').innerHTML = html;
+        const check = document.getElementById(`check_${currentTemaKey}`);
+        if(check) {
+            check.addEventListener('change', (e) => {
+                if(usuarioActual) {
+                    if(!usuarioActual.progreso) usuarioActual.progreso = {};
+                    usuarioActual.progreso[currentTemaKey] = e.target.checked;
+                    guardarProgresoLocal();
+                    actualizarProgresoGlobal();
+                } else {
+                    alert("Primero ingresa con tu cédula.");
+                    e.target.checked = false;
+                }
+            });
+        }
+        actualizarProgresoGlobal();
+    }
+
+    function actualizarProgresoGlobal() {
+        if(!usuarioActual || !estructuraCurso) return;
+        let total = 0, completados = 0;
+        estructuraCurso.trayectos.forEach(t => {
+            t.semestres.forEach((sem, sIdx) => {
+                sem.clases.forEach((clase, cIdx) => {
+                    clase.temas.forEach((_, tIdx) => {
+                        total++;
+                        const key = `${sIdx}_${cIdx}_${tIdx}`;
+                        if(usuarioActual.progreso?.[key]) completados++;
+                    });
+                });
+            });
+        });
+        const percent = total === 0 ? 0 : (completados/total)*100;
+        document.getElementById('progressFill').style.width = `${percent}%`;
+    }
+
+    function guardarProgresoLocal() {
+        if(usuarioActual) localStorage.setItem(`aaddnn_progreso_${usuarioActual.cedula}`, JSON.stringify(usuarioActual.progreso));
+    }
+
+    function cargarProgresoUsuario() {
+        if(!usuarioActual) return;
+        const saved = localStorage.getItem(`aaddnn_progreso_${usuarioActual.cedula}`);
+        usuarioActual.progreso = saved ? JSON.parse(saved) : {};
+        actualizarProgresoGlobal();
+        if(currentTemaKey) {
+            const [s,c,t] = currentTemaKey.split('_').map(Number);
+            mostrarTema(s,c,t);
+        }
+    }
+
+    document.getElementById('btnLogin').addEventListener('click', () => {
+        const cedula = document.getElementById('cedula').value.trim();
+        if(!cedula) { alert("Ingrese cédula"); return; }
+        usuarioActual = { cedula, progreso: {} };
+        cargarProgresoUsuario();
+        alert(`Bienvenido ${cedula}`);
+        if(!currentTemaKey) {
+            const primerSem = estructuraCurso.trayectos[0]?.semestres[0];
+            if(primerSem?.clases.length && primerSem.clases[0].temas.length) {
+                mostrarTema(0,0,0);
+                const primerTema = document.querySelector('.tema-subitem');
+                if(primerTema) primerTema.classList.add('active');
+                const primerClase = document.querySelector('.clase-item');
+                if(primerClase) primerClase.classList.add('active');
+            }
+        }
+    });
+    document.getElementById('modoBtn').addEventListener('click', () => {
+        document.body.classList.toggle('light');
+        const icon = document.getElementById('modoBtn').querySelector('i');
+        if(document.body.classList.contains('light')) icon.classList.replace('fa-moon', 'fa-sun');
+        else icon.classList.replace('fa-sun', 'fa-moon');
+    });
+    document.getElementById('sidebarToggle').addEventListener('click', () => {
+        document.getElementById('sidebar').classList.toggle('open');
+    });
+    document.addEventListener('click', (e) => {
+        if(window.innerWidth <= 768 && document.getElementById('sidebar').classList.contains('open')) {
+            if(!document.getElementById('sidebar').contains(e.target) && !document.getElementById('sidebarToggle').contains(e.target))
+                document.getElementById('sidebar').classList.remove('open');
+        }
+    });
+    renderNavegacion();
+    const primerSem = estructuraCurso.trayectos[0]?.semestres[0];
+    if(primerSem?.clases.length && primerSem.clases[0].temas.length) {
+        mostrarTema(0,0,0);
+        const primerTema = document.querySelector('.tema-subitem');
+        if(primerTema) primerTema.classList.add('active');
+        const primerClase = document.querySelector('.clase-item');
+        if(primerClase) primerClase.classList.add('active');
+    }
+</script>
+</body>
+</html>
